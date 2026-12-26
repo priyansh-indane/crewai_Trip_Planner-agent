@@ -1,0 +1,1491 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trip Planner</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f7f8;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafb;
+  --border: #dce4e7;
+  --text: #182328;
+  --text-muted: #5a6b73;
+  --accent: #0b6e75;
+  --accent-hover: #08595f;
+  --accent-soft: #e6f3f4;
+  --danger-bg: #fdf2f2;
+  --danger-border: #f2c6c6;
+  --danger-text: #8c2222;
+  --shadow: 0 8px 24px rgba(16, 40, 48, 0.06);
+  --radius: 14px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1619;
+    --surface: #172126;
+    --surface-subtle: #1c282e;
+    --border: #2a3a42;
+    --text: #e9f0f2;
+    --text-muted: #9ab0b8;
+    --accent: #22a0a8;
+    --accent-hover: #2cb5be;
+    --accent-soft: rgba(34, 160, 168, 0.14);
+    --danger-bg: rgba(180, 52, 52, 0.16);
+    --danger-border: rgba(220, 90, 90, 0.4);
+    --danger-text: #f6b3b3;
+    --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+}
+
+.page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+.site-header {
+  margin-bottom: 1.5rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+}
+
+.site-header h1 {
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+
+.subtitle {
+  margin: 0.15rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.4rem;
+}
+
+.form-panel {
+  position: sticky;
+  top: 1.25rem;
+}
+
+.panel-title {
+  margin: 0 0 1rem;
+  font-size: 1.12rem;
+}
+
+.field {
+  margin-bottom: 0.9rem;
+}
+
+.row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-subtle);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+.btn-primary,
+.btn-secondary {
+  font: inherit;
+  font-weight: 600;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+}
+
+.btn-primary {
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.75rem 1.2rem;
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.98rem;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn-primary:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.btn-secondary {
+  padding: 0.42rem 0.78rem;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+.btn-secondary:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.result-panel {
+  min-height: 420px;
+}
+
+.empty-state,
+.loading-state {
+  text-align: center;
+  padding: 2.5rem 1.25rem;
+}
+
+.empty-icon {
+  font-size: 2.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.empty-state h2,
+.loading-state h2 {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.empty-state p,
+.loading-note {
+  margin: 0 auto;
+  max-width: 34rem;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  text-align: left;
+}
+
+.feature-card {
+  padding: 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.feature-card strong {
+  display: block;
+  font-size: 0.9rem;
+  margin-bottom: 0.2rem;
+}
+
+.feature-card span {
+  font-size: 0.83rem;
+  color: var(--text-muted);
+}
+
+.spinner {
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0 auto 1rem;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loading-step {
+  margin: 0 0 0.75rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.progress-steps {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0 0 0.9rem;
+  padding: 0;
+}
+
+.progress-step {
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.progress-step.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.progress-step.is-done {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.error-state {
+  padding: 1rem 1.15rem;
+  border-radius: 10px;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.error-state h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+.error-state p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.result-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.15rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.trip-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.map-section {
+  margin-bottom: 1.5rem;
+}
+
+.map-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.map-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.map-legend {
+  display: flex;
+  gap: 0.9rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.legend-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot-stay {
+  background: #0b6e75;
+}
+
+.dot-attraction {
+  background: #e06d1f;
+}
+
+.trip-map {
+  width: 100%;
+  height: 360px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  z-index: 1;
+}
+
+.map-popup {
+  font-size: 0.86rem;
+  line-height: 1.45;
+  max-width: 240px;
+}
+
+.map-popup strong {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.94rem;
+}
+
+.map-popup-badge {
+  display: inline-block;
+  margin-bottom: 0.3rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.map-popup-badge.is-stay {
+  background: #0b6e75;
+}
+
+.map-popup-badge.is-attraction {
+  background: #e06d1f;
+}
+
+.map-popup a {
+  display: inline-block;
+  margin-top: 0.35rem;
+  color: #0b6e75;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.map-popup a:hover {
+  text-decoration: underline;
+}
+
+/* Rendered Markdown styles */
+.markdown h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.65rem;
+  line-height: 1.25;
+}
+
+.markdown h2 {
+  margin: 1.65rem 0 0.65rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.22rem;
+}
+
+.markdown h3 {
+  margin: 1.15rem 0 0.45rem;
+  font-size: 1.05rem;
+}
+
+.markdown h4 {
+  margin: 0.9rem 0 0.3rem;
+  font-size: 0.96rem;
+}
+
+.markdown p {
+  margin: 0 0 0.75rem;
+}
+
+.markdown ul,
+.markdown ol {
+  margin: 0 0 0.85rem;
+  padding-left: 1.35rem;
+}
+
+.markdown li {
+  margin-bottom: 0.28rem;
+}
+
+.markdown blockquote {
+  margin: 0.85rem 0;
+  padding: 0.6rem 0.95rem;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-subtle);
+  border-radius: 0 8px 8px 0;
+  color: var(--text-muted);
+}
+
+.markdown code {
+  padding: 0.12rem 0.35rem;
+  border-radius: 5px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.88em;
+}
+
+.markdown pre {
+  padding: 0.85rem;
+  border-radius: 9px;
+  overflow-x: auto;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.markdown pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1.25rem 0;
+}
+
+.markdown a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 0.75rem 0 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.markdown th,
+.markdown td {
+  padding: 0.65rem 0.85rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.markdown th {
+  background: var(--surface-subtle);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.markdown tr:last-child td {
+  border-bottom: 0;
+}
+
+.markdown tbody tr:hover {
+  background: var(--surface-subtle);
+}
+
+.day-card {
+  margin: 0.9rem 0;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+
+.day-card > h3,
+.day-card > h2 {
+  margin-top: 0;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--accent);
+}
+
+.day-card > :last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .form-panel {
+    position: static;
+  }
+
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+    color: #111;
+  }
+
+  .page {
+    max-width: none;
+    padding: 0;
+  }
+
+  .form-panel,
+  .toolbar-actions,
+  .site-header .subtitle {
+    display: none !important;
+  }
+
+  .layout {
+    display: block;
+  }
+
+  .panel {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    background: #fff;
+  }
+
+  .day-card {
+    break-inside: avoid;
+    background: #fff;
+  }
+}
+
+/* === Visual Polish & Animations === */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes floatMark {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(34, 160, 168, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(34, 160, 168, 0);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse 70% 50% at 15% -10%, rgba(11, 110, 117, 0.16), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 90% 5%, rgba(224, 109, 31, 0.10), transparent 55%),
+    radial-gradient(ellipse 50% 40% at 50% 100%, rgba(34, 160, 168, 0.10), transparent 60%);
+  background-attachment: fixed;
+}
+
+.site-header {
+  animation: fadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.site-header h1 {
+  letter-spacing: -0.02em;
+  background: linear-gradient(135deg, var(--text) 35%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.brand-mark {
+  background: linear-gradient(135deg, #0b6e75 0%, #22a0a8 55%, #38bdf8 100%);
+  box-shadow: 0 8px 22px rgba(34, 160, 168, 0.35);
+  animation: floatMark 4s ease-in-out infinite;
+}
+
+.panel {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.result-panel {
+  animation-delay: 0.08s;
+}
+
+.form-panel:hover,
+.result-panel:hover {
+  box-shadow: 0 14px 36px rgba(11, 110, 117, 0.10);
+}
+
+input,
+select,
+textarea {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, transform 0.15s ease;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0b6e75 0%, #22a0a8 50%, #0b6e75 100%);
+  background-size: 200% auto;
+  box-shadow: 0 6px 18px rgba(11, 110, 117, 0.32);
+  transition: transform 0.16s ease, box-shadow 0.22s ease, background-position 0.4s ease, opacity 0.2s ease;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-position: right center;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(34, 160, 168, 0.42);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.btn-secondary {
+  transition: transform 0.15s ease, border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.btn-secondary:hover {
+  transform: translateY(-1px);
+  background: var(--accent-soft);
+}
+
+.feature-card {
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.feature-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 8px 20px rgba(34, 160, 168, 0.12);
+}
+
+.empty-icon {
+  display: inline-block;
+  animation: floatMark 3.6s ease-in-out infinite;
+}
+
+.spinner {
+  width: 3rem;
+  height: 3rem;
+  border-width: 3px;
+  border-top-color: var(--accent);
+  border-right-color: rgba(34, 160, 168, 0.35);
+  box-shadow: 0 0 22px rgba(34, 160, 168, 0.2);
+}
+
+.progress-step.is-active {
+  animation: pulseGlow 1.8s ease-in-out infinite;
+}
+
+#result-state:not([hidden]) {
+  animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pill {
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.pill:hover {
+  transform: translateY(-1px);
+}
+
+.trip-map {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.trip-map:hover {
+  box-shadow: 0 12px 32px rgba(34, 160, 168, 0.18);
+}
+
+.day-card {
+  animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.day-card:nth-of-type(2) { animation-delay: 0.06s; }
+.day-card:nth-of-type(3) { animation-delay: 0.12s; }
+.day-card:nth-of-type(4) { animation-delay: 0.18s; }
+.day-card:nth-of-type(5) { animation-delay: 0.24s; }
+
+.day-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 10px 26px rgba(11, 110, 117, 0.12);
+}
+
+.markdown tr {
+  transition: background 0.15s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✈</span>
+        <div>
+          <h1>Trip Planner</h1>
+          <p class="subtitle">AI-crafted itineraries with stays, routes, and budgets</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="panel form-panel" aria-label="Trip details">
+        <h2 class="panel-title">Plan your trip</h2>
+        <form id="trip-form">
+          <div class="field">
+            <label for="city">Destination</label>
+            <input id="city" name="city" placeholder="e.g. Mumbai, India" required minlength="2" maxlength="100">
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <label for="travelers">Travelers</label>
+              <input id="travelers" name="travelers" type="number" min="1" max="20" value="4" required>
+            </div>
+            <div class="field">
+              <label for="days">Days</label>
+              <input id="days" name="days" type="number" min="1" max="14" value="2" required>
+            </div>
+          </div>
+
+          <div class="row-2">
+            <div class="field">
+              <label for="budget">Budget</label>
+              <select id="budget" name="budget">
+                <option value="Low">Low</option>
+                <option value="Moderate" selected>Moderate</option>
+                <option value="Luxury">Luxury</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="currency">Currency</label>
+              <select id="currency" name="currency">
+                <option value="INR" selected>INR (₹)</option>
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="JPY">JPY (¥)</option>
+                <option value="AED">AED</option>
+                <option value="SGD">SGD</option>
+                <option value="AUD">AUD</option>
+                <option value="CAD">CAD</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="start_date">Start date</label>
+            <input id="start_date" name="start_date" type="date" required>
+          </div>
+
+          <div class="field">
+            <label for="interests">Interests <span class="optional">(optional)</span></label>
+            <input id="interests" name="interests" placeholder="Street food, history, coastal views" maxlength="300">
+          </div>
+
+          <div class="field">
+            <label for="requirements">Special requirements <span class="optional">(optional)</span></label>
+            <textarea id="requirements" name="requirements" rows="3" placeholder="Vehicle for 4 + luggage, stay near city center..." maxlength="500"></textarea>
+          </div>
+
+          <button id="submit-btn" type="submit" class="btn-primary">
+            Plan my trip
+          </button>
+        </form>
+      </aside>
+
+      <section class="panel result-panel" aria-live="polite">
+        <div id="empty-state" class="empty-state">
+          <div class="empty-icon" aria-hidden="true">🗺</div>
+          <h2>Your itinerary will appear here</h2>
+          <p>Fill in your trip details and three CrewAI agents will research stays, optimize your route, and write a day-by-day guide.</p>
+          <div class="feature-grid">
+            <div class="feature-card">
+              <strong>Where to stay</strong>
+              <span>Curated options matched to your budget &amp; area</span>
+            </div>
+            <div class="feature-card">
+              <strong>Day-by-day cards</strong>
+              <span>Efficient routes organized morning to evening</span>
+            </div>
+            <div class="feature-card">
+              <strong>Budget breakdown</strong>
+              <span>Clear cost breakdown table in your chosen currency</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="loading-state" class="loading-state" hidden>
+          <div class="spinner" aria-hidden="true"></div>
+          <h2>Planning your trip…</h2>
+          <p id="loading-step" class="loading-step">Starting multi-agent crew…</p>
+          <ol class="progress-steps" aria-label="Planning progress">
+            <li class="progress-step" data-stage="researcher">1. Researcher</li>
+            <li class="progress-step" data-stage="optimizer">2. Optimizer</li>
+            <li class="progress-step" data-stage="writer">3. Writer</li>
+          </ol>
+          <p class="loading-note">Live progress from CrewAI agents. Elapsed: <span id="elapsed-time">0:00</span></p>
+        </div>
+
+        <div id="error-state" class="error-state" hidden role="alert">
+          <h2>Something went wrong</h2>
+          <p id="error-message"></p>
+        </div>
+
+        <div id="result-state" hidden>
+          <div class="result-toolbar">
+            <div id="trip-meta" class="trip-meta"></div>
+            <div class="toolbar-actions">
+              <button type="button" id="copy-btn" class="btn-secondary">Copy</button>
+              <button type="button" id="download-btn" class="btn-secondary">Download .md</button>
+              <button type="button" id="print-btn" class="btn-secondary">Print / PDF</button>
+            </div>
+          </div>
+          <div id="map-section" class="map-section" hidden>
+            <div class="map-header">
+              <h2>Interactive Map</h2>
+              <div class="map-legend">
+                <span class="legend-item"><span class="legend-dot dot-stay"></span>Stays</span>
+                <span class="legend-item"><span class="legend-dot dot-attraction"></span>Attractions</span>
+              </div>
+            </div>
+            <div id="trip-map" class="trip-map" aria-label="Map of recommended locations"></div>
+          </div>
+          <article id="plan-output" class="markdown"></article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+const form = document.getElementById("trip-form");
+const submitBtn = document.getElementById("submit-btn");
+const emptyState = document.getElementById("empty-state");
+const loadingState = document.getElementById("loading-state");
+const loadingStep = document.getElementById("loading-step");
+const progressStepEls = Array.from(document.querySelectorAll(".progress-step"));
+const elapsedEl = document.getElementById("elapsed-time");
+const errorState = document.getElementById("error-state");
+const errorMessage = document.getElementById("error-message");
+const resultState = document.getElementById("result-state");
+const tripMeta = document.getElementById("trip-meta");
+const mapSection = document.getElementById("map-section");
+const planOutput = document.getElementById("plan-output");
+const copyBtn = document.getElementById("copy-btn");
+const downloadBtn = document.getElementById("download-btn");
+const printBtn = document.getElementById("print-btn");
+
+const STAGE_ORDER = ["researcher", "optimizer", "writer"];
+
+let latestMarkdown = "";
+let latestTrip = null;
+let timerInterval = null;
+let tripMapInstance = null;
+
+// Default start date to tomorrow for convenience.
+const startDateInput = document.getElementById("start_date");
+if (!startDateInput.value) {
+  const tomorrow = new Date(Date.now() + 86400000);
+  const year = tomorrow.getFullYear();
+  const month = String(tomorrow.getMonth() + 1).padStart(2, "0");
+  const day = String(tomorrow.getDate()).padStart(2, "0");
+  startDateInput.value = `${year}-${month}-${day}`;
+}
+
+function showView(view) {
+  emptyState.hidden = view !== "empty";
+  loadingState.hidden = view !== "loading";
+  errorState.hidden = view !== "error";
+  resultState.hidden = view !== "result";
+}
+
+function formatElapsed(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = String(seconds % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
+
+function updateProgressUI(stage, message) {
+  if (message) {
+    loadingStep.textContent = message;
+  }
+  const activeIdx = stage === "done" ? STAGE_ORDER.length : STAGE_ORDER.indexOf(stage);
+  progressStepEls.forEach((el) => {
+    const idx = STAGE_ORDER.indexOf(el.dataset.stage);
+    el.classList.toggle("is-done", activeIdx !== -1 && idx < activeIdx);
+    el.classList.toggle("is-active", activeIdx !== -1 && idx === activeIdx);
+  });
+}
+
+function startLoadingTimer() {
+  stopLoadingTimer();
+  let seconds = 0;
+  elapsedEl.textContent = "0:00";
+  updateProgressUI("researcher", "Starting multi-agent crew…");
+
+  timerInterval = setInterval(() => {
+    seconds += 1;
+    elapsedEl.textContent = formatElapsed(seconds);
+  }, 1000);
+}
+
+function stopLoadingTimer() {
+  if (timerInterval !== null) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+}
+
+function escapeHtml(text) {
+  return String(text ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function safeUrl(url) {
+  const trimmed = String(url ?? "").trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  return "";
+}
+
+function renderTripPlan(plan) {
+  const currency = escapeHtml(plan.currency || "");
+  const overviewHtml = (plan.overview || [])
+    .map((item) => `<li>${escapeHtml(item)}</li>`)
+    .join("");
+
+  const staysRows = (plan.stays || [])
+    .map((stay) => {
+      const url = safeUrl(stay.link);
+      const nameHtml = url
+        ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(stay.name)}</a>`
+        : escapeHtml(stay.name);
+      return `<tr>
+        <td>${nameHtml}</td>
+        <td>${escapeHtml(stay.area)}</td>
+        <td>${escapeHtml(stay.estimated_cost_per_night)}</td>
+        <td>${escapeHtml(stay.why_it_fits)}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const daysHtml = (plan.days || [])
+    .map(
+      (day) => `<section class="day-card">
+        <h3>Day ${escapeHtml(day.day_number)}: ${escapeHtml(day.title)}</h3>
+        <ul>
+          <li><strong>Morning:</strong> ${escapeHtml(day.morning)}</li>
+          <li><strong>Afternoon:</strong> ${escapeHtml(day.afternoon)}</li>
+          <li><strong>Evening:</strong> ${escapeHtml(day.evening)}</li>
+          <li><strong>Routes &amp; Tips:</strong> ${escapeHtml(day.routes_and_tips)}</li>
+          <li><strong>Estimated Cost:</strong> ${escapeHtml(day.estimated_cost)}</li>
+        </ul>
+      </section>`
+    )
+    .join("");
+
+  const budgetRows = (plan.budget_items || [])
+    .map(
+      (item) => `<tr>
+        <td>${escapeHtml(item.category)}</td>
+        <td>${escapeHtml(item.estimated_cost)}</td>
+        <td>${escapeHtml(item.notes || "")}</td>
+      </tr>`
+    )
+    .join("");
+
+  const tipsHtml = (plan.tips || [])
+    .map((tip) => `<li>${escapeHtml(tip)}</li>`)
+    .join("");
+
+  return `
+    <h1>${escapeHtml(plan.title)}</h1>
+
+    <h2>Trip Overview</h2>
+    <ul>${overviewHtml}</ul>
+
+    <h2>Where to Stay</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Stay</th>
+            <th>Area</th>
+            <th>Est. Cost/Night (${currency})</th>
+            <th>Why It Fits</th>
+          </tr>
+        </thead>
+        <tbody>${staysRows}</tbody>
+      </table>
+    </div>
+
+    <h2>Day-by-Day Itinerary</h2>
+    ${daysHtml}
+
+    <h2>Budget Summary</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Estimated Cost (${currency})</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${budgetRows}
+          <tr>
+            <td><strong>Total</strong></td>
+            <td><strong>${escapeHtml(plan.total_estimated_cost)}</strong></td>
+            <td>Estimated total</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Practical Tips</h2>
+    <ul>${tipsHtml}</ul>
+  `;
+}
+
+async function geocodePlace(query) {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data.length) return null;
+    return { lat: Number(data[0].lat), lon: Number(data[0].lon) };
+  } catch {
+    return null;
+  }
+}
+
+async function resolveMapLocations(plan, trip) {
+  const fromPlan = (plan.locations || [])
+    .map((loc) => ({
+      ...loc,
+      latitude: Number(loc.latitude),
+      longitude: Number(loc.longitude),
+    }))
+    .filter(
+      (loc) =>
+        Number.isFinite(loc.latitude) &&
+        Number.isFinite(loc.longitude) &&
+        Math.abs(loc.latitude) <= 90 &&
+        Math.abs(loc.longitude) <= 180
+    );
+
+  if (fromPlan.length) return fromPlan;
+
+  // Fallback: geocode recommended stays (or the destination city) via OpenStreetMap Nominatim.
+  const city = trip?.city || "";
+  const candidates = (plan.stays || []).slice(0, 5);
+  const resolved = [];
+
+  for (const stay of candidates) {
+    const coords = await geocodePlace(`${stay.name}, ${stay.area || ""}, ${city}`);
+    if (coords) {
+      resolved.push({
+        name: stay.name,
+        kind: "stay",
+        area: stay.area || "",
+        description: stay.why_it_fits || "",
+        estimated_cost: stay.estimated_cost_per_night || "",
+        latitude: coords.lat,
+        longitude: coords.lon,
+      });
+    }
+  }
+
+  if (!resolved.length && city) {
+    const coords = await geocodePlace(city);
+    if (coords) {
+      resolved.push({
+        name: city,
+        kind: "attraction",
+        area: city,
+        description: plan.title || "Trip destination",
+        estimated_cost: plan.total_estimated_cost || "",
+        latitude: coords.lat,
+        longitude: coords.lon,
+      });
+    }
+  }
+
+  return resolved;
+}
+
+async function renderTripMap(locations, plan, trip) {
+  if (typeof L === "undefined") {
+    mapSection.hidden = true;
+    return;
+  }
+
+  const valid = await resolveMapLocations(plan || { locations }, trip);
+  if (!valid.length) {
+    mapSection.hidden = true;
+    return;
+  }
+
+  mapSection.hidden = false;
+
+  if (tripMapInstance) {
+    tripMapInstance.remove();
+    tripMapInstance = null;
+  }
+
+  tripMapInstance = L.map("trip-map");
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: "&copy; OpenStreetMap contributors",
+  }).addTo(tripMapInstance);
+
+  const bounds = [];
+
+  valid.forEach((loc) => {
+    const isStay = String(loc.kind).toLowerCase() === "stay";
+    const color = isStay ? "#0b6e75" : "#e06d1f";
+    const badgeLabel = isStay
+      ? "Stay"
+      : loc.day_number
+      ? `Day ${loc.day_number} · Attraction`
+      : "Attraction";
+
+    const marker = L.circleMarker([loc.latitude, loc.longitude], {
+      radius: 9,
+      fillColor: color,
+      color: "#ffffff",
+      weight: 2,
+      opacity: 1,
+      fillOpacity: 0.92,
+    }).addTo(tripMapInstance);
+
+    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      `${loc.latitude},${loc.longitude}`
+    )}`;
+
+    const details = [
+      loc.area ? `<div><strong>Area:</strong> ${escapeHtml(loc.area)}</div>` : "",
+      loc.description ? `<div>${escapeHtml(loc.description)}</div>` : "",
+      loc.estimated_cost
+        ? `<div><strong>Est. cost:</strong> ${escapeHtml(loc.estimated_cost)}</div>`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("");
+
+    marker.bindPopup(
+      `<div class="map-popup">
+        <span class="map-popup-badge ${isStay ? "is-stay" : "is-attraction"}">${escapeHtml(badgeLabel)}</span>
+        <strong>${escapeHtml(loc.name)}</strong>
+        ${details}
+        <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
+      </div>`
+    );
+
+    bounds.push([loc.latitude, loc.longitude]);
+  });
+
+  if (bounds.length === 1) {
+    tripMapInstance.setView(bounds[0], 13);
+  } else {
+    tripMapInstance.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
+  }
+
+  // Ensure tiles size properly right after unhiding the result panel.
+  setTimeout(() => tripMapInstance && tripMapInstance.invalidateSize(), 150);
+}
+
+function renderTripMeta(trip) {
+  const pills = [
+    trip.city,
+    `${trip.days} ${trip.days === 1 ? "day" : "days"}`,
+    `${trip.travelers} ${trip.travelers === 1 ? "traveler" : "travelers"}`,
+    `From ${trip.start_date}`,
+    `${trip.budget} budget (${trip.currency})`,
+  ];
+  tripMeta.innerHTML = pills.map((label) => `<span class="pill">${escapeHtml(label)}</span>`).join("");
+}
+
+function slugify(value) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "trip";
+}
+
+function parseSseBlock(block) {
+  let event = "message";
+  const dataLines = [];
+  for (const line of block.split("\n")) {
+    if (line.startsWith("event:")) {
+      event = line.slice(6).trim();
+    } else if (line.startsWith("data:")) {
+      dataLines.push(line.slice(5).trim());
+    }
+  }
+  if (!dataLines.length) return null;
+  return { event, data: JSON.parse(dataLines.join("\n")) };
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const raw = Object.fromEntries(new FormData(form));
+  const payload = {
+    ...raw,
+    travelers: Number(raw.travelers),
+    days: Number(raw.days),
+  };
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Planning…";
+  showView("loading");
+  startLoadingTimer();
+
+  try {
+    const res = await fetch("/plan/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok || !res.body) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || "Couldn't create the plan. Check the terminal.");
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let receivedResult = false;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split("\n\n");
+      buffer = blocks.pop() || "";
+
+      for (const block of blocks) {
+        const parsed = parseSseBlock(block.trim());
+        if (!parsed) continue;
+
+        if (parsed.event === "progress") {
+          updateProgressUI(parsed.data.stage, parsed.data.message);
+        } else if (parsed.event === "result") {
+          latestMarkdown = parsed.data.markdown || "";
+          latestTrip = payload;
+          renderTripMeta(payload);
+          planOutput.innerHTML = renderTripPlan(parsed.data.plan);
+          showView("result");
+          renderTripMap(parsed.data.plan.locations, parsed.data.plan, payload);
+          receivedResult = true;
+        } else if (parsed.event === "error") {
+          throw new Error(parsed.data.detail || "Couldn't create the plan. Check the terminal.");
+        }
+      }
+    }
+
+    if (!receivedResult) {
+      throw new Error("Stream ended before the plan was returned. Check the terminal.");
+    }
+  } catch (err) {
+    errorMessage.textContent =
+      err instanceof TypeError
+        ? "Can't reach the server. Check that it's still running."
+        : err.message || "Couldn't create the plan. Check the terminal.";
+    showView("error");
+  } finally {
+    stopLoadingTimer();
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Plan my trip";
+  }
+});
+
+copyBtn.addEventListener("click", async () => {
+  if (!latestMarkdown) return;
+  try {
+    await navigator.clipboard.writeText(latestMarkdown);
+    const original = copyBtn.textContent;
+    copyBtn.textContent = "Copied!";
+    setTimeout(() => {
+      copyBtn.textContent = original;
+    }, 1500);
+  } catch {
+    copyBtn.textContent = "Copy failed";
+    setTimeout(() => {
+      copyBtn.textContent = "Copy";
+    }, 1500);
+  }
+});
+
+downloadBtn.addEventListener("click", () => {
+  if (!latestMarkdown) return;
+  const filename = `${slugify(latestTrip?.city || "trip")}-plan.md`;
+  const blob = new Blob([latestMarkdown], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+});
+
+printBtn.addEventListener("click", () => {
+  window.print();
+});
+
+</script>
+</body>
+</html>

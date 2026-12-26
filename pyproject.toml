@@ -6,5 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "crewai[google-genai,tools]>=1.9.3",
+    "fastapi>=0.168.4",
     "ipykernel>=7.2.0",
+    "uvicorn>=0.58.0",
 ]
