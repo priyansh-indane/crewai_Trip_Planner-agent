@@ -856,6 +856,41 @@ textarea:hover {
   }
 }
 
+.email-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 1.1rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  animation: fadeUp 0.25s ease both;
+}
+
+.email-bar input[type="email"] {
+  flex: 1 1 220px;
+  min-width: 180px;
+  padding: 0.48rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.email-status {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.email-status.is-success {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.email-status.is-error {
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
 </style>
 </head>
 <body>
@@ -981,8 +1016,14 @@ textarea:hover {
               <button type="button" id="copy-btn" class="btn-secondary">Copy</button>
               <button type="button" id="download-btn" class="btn-secondary">Download .md</button>
               <button type="button" id="print-btn" class="btn-secondary">Print / PDF</button>
+              <button type="button" id="email-toggle-btn" class="btn-secondary">Email Summary</button>
             </div>
           </div>
+          <form id="email-bar" class="email-bar" hidden>
+            <input type="email" id="email-input" placeholder="Enter recipient email address..." required>
+            <button type="submit" id="email-send-btn" class="btn-secondary">Send</button>
+            <span id="email-status" class="email-status" role="status" aria-live="polite"></span>
+          </form>
           <div id="map-section" class="map-section" hidden>
             <div class="map-header">
               <h2>Interactive Map</h2>
@@ -1000,6 +1041,7 @@ textarea:hover {
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>
   <script>
 const form = document.getElementById("trip-form");
 const submitBtn = document.getElementById("submit-btn");
@@ -1017,6 +1059,11 @@ const planOutput = document.getElementById("plan-output");
 const copyBtn = document.getElementById("copy-btn");
 const downloadBtn = document.getElementById("download-btn");
 const printBtn = document.getElementById("print-btn");
+const emailToggleBtn = document.getElementById("email-toggle-btn");
+const emailBar = document.getElementById("email-bar");
+const emailInput = document.getElementById("email-input");
+const emailSendBtn = document.getElementById("email-send-btn");
+const emailStatus = document.getElementById("email-status");
 
 const STAGE_ORDER = ["researcher", "optimizer", "writer"];
 
@@ -1484,6 +1531,109 @@ downloadBtn.addEventListener("click", () => {
 
 printBtn.addEventListener("click", () => {
   window.print();
+});
+
+emailToggleBtn.addEventListener("click", () => {
+  const isHidden = emailBar.hidden;
+  emailBar.hidden = !isHidden;
+  emailStatus.textContent = "";
+  emailStatus.className = "email-status";
+  if (isHidden) {
+    emailInput.focus();
+  }
+});
+
+async function generatePlanPdfBase64(filename) {
+  if (typeof html2pdf === "undefined") {
+    return "";
+  }
+
+  // Clone rendered output onto a clean light background so the emailed PDF looks great on paper/screen.
+  const clone = planOutput.cloneNode(true);
+  clone.style.background = "#ffffff";
+  clone.style.color = "#182328";
+  clone.style.padding = "18px 22px";
+  clone.style.width = "740px";
+  clone.style.boxSizing = "border-box";
+  clone.querySelectorAll(".day-card").forEach((card) => {
+    card.style.background = "#f8fafb";
+    card.style.borderColor = "#dce4e7";
+    card.style.borderLeftColor = "#0b6e75";
+    card.style.breakInside = "avoid";
+    card.style.pageBreakInside = "avoid";
+  });
+  clone.querySelectorAll("th").forEach((th) => {
+    th.style.background = "#f1f5f7";
+    th.style.color = "#182328";
+  });
+  clone.querySelectorAll("a").forEach((a) => {
+    a.style.color = "#0b6e75";
+  });
+
+  const dataUri = await html2pdf()
+    .set({
+      margin: [10, 10, 10, 10],
+      filename,
+      image: { type: "jpeg", quality: 0.96 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: { mode: ["css", "legacy"] },
+    })
+    .from(clone)
+    .outputPdf("datauristring");
+
+  return dataUri || "";
+}
+
+emailBar.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!latestMarkdown) return;
+
+  const toEmail = emailInput.value.trim();
+  if (!toEmail) return;
+
+  emailSendBtn.disabled = true;
+  emailSendBtn.textContent = "Generating PDF…";
+  emailStatus.textContent = "";
+  emailStatus.className = "email-status";
+
+  try {
+    const subject = latestTrip?.city
+      ? `Trip Plan Summary: ${latestTrip.city}`
+      : "Your Trip Plan Summary";
+    const pdfFilename = `${slugify(latestTrip?.city || "trip")}-plan.pdf`;
+    const pdfBase64 = await generatePlanPdfBase64(pdfFilename);
+
+    emailSendBtn.textContent = "Sending…";
+
+    const res = await fetch("/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        to_email: toEmail,
+        subject,
+        markdown: latestMarkdown,
+        pdf_base64: pdfBase64,
+        pdf_filename: pdfFilename,
+      }),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || "Couldn't send the email.");
+    }
+
+    emailStatus.textContent = pdfBase64
+      ? `PDF sent to ${toEmail}!`
+      : `Sent to ${toEmail}!`;
+    emailStatus.className = "email-status is-success";
+  } catch (err) {
+    emailStatus.textContent = err.message || "Couldn't send the email.";
+    emailStatus.className = "email-status is-error";
+  } finally {
+    emailSendBtn.disabled = false;
+    emailSendBtn.textContent = "Send";
+  }
 });
 
 </script>
