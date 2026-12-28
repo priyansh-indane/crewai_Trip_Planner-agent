@@ -891,6 +891,110 @@ textarea:hover {
   font-weight: 600;
 }
 
+
+/* === UI upgrade: route tracker, timeline, calmer hovers, email bar fix === */
+.email-bar[hidden] { display: none; }
+
+/* Route-style loading tracker */
+.progress-steps { flex-wrap: nowrap; gap: 0; max-width: 30rem; margin: 1.25rem auto 1rem; }
+.progress-step,
+.progress-step.is-active,
+.progress-step.is-done {
+  position: relative; flex: 1; padding: 2.4rem 0 0; border: 0;
+  border-radius: 0; background: none; animation: none;
+}
+.progress-step.is-active { color: var(--accent); }
+.progress-step.is-done { color: var(--text); }
+.progress-step::before {
+  content: ""; position: absolute; z-index: 1; top: 0; left: calc(50% - 0.9rem);
+  display: grid; place-items: center; width: 1.8rem; height: 1.8rem;
+  border: 2px solid var(--border); border-radius: 50%; background: var(--surface);
+  transition: background 0.3s, border-color 0.3s;
+}
+.progress-step.is-active::before {
+  content: "\2708"; border-color: var(--accent); color: var(--accent);
+  animation: planeHover 1.4s ease-in-out infinite;
+}
+.progress-step.is-done::before { content: "\2713"; border-color: var(--accent); background: var(--accent); color: #fff; }
+.progress-step:not(:first-child)::after {
+  content: ""; position: absolute; top: calc(0.9rem - 1px); right: calc(50% + 0.9rem);
+  width: calc(100% - 1.8rem); height: 2px;
+  background: linear-gradient(var(--accent), var(--accent)) left / 0 100% no-repeat var(--border);
+  transition: background-size 0.7s ease;
+}
+.progress-step.is-active::after,
+.progress-step.is-done::after { background-size: 100% 100%; }
+@keyframes planeHover {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* Day-by-day timeline (screen only, so the emailed PDF is not indented) */
+@media screen {
+  #result-state .day-card { position: relative; margin-left: 2rem; }
+  #result-state .day-card::before {
+    content: ""; position: absolute; top: 1.3rem; left: calc(-1.75rem - 4px);
+    width: 0.8rem; height: 0.8rem; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+  #result-state .day-card:not(:last-of-type)::after {
+    content: ""; position: absolute; top: 2.4rem; bottom: -2.1rem;
+    left: calc(-1.35rem - 5px); border-left: 2px dotted var(--accent);
+  }
+}
+
+/* Scroll reveal is handled in the script below */
+.day-card { animation: none; }
+
+/* No hover effects on things that are not clickable */
+.form-panel:hover, .result-panel:hover { box-shadow: var(--shadow); }
+.feature-card:hover, .day-card:hover { transform: none; box-shadow: none; }
+.feature-card:hover { border-color: var(--border); }
+.day-card:hover { border-color: var(--border); border-left-color: var(--accent); }
+
+@media print { .email-bar { display: none !important; } }
+
+/* === Customize trip disclosure === */
+.customize { margin-bottom: 0.9rem; }
+.customize summary {
+  padding: 0.6rem 0.75rem; border: 1px dashed var(--border); border-radius: 9px;
+  color: var(--accent); font-size: 0.9rem; font-weight: 600; cursor: pointer; list-style: none;
+}
+.customize summary::-webkit-details-marker { display: none; }
+.customize summary::before { content: "+ "; }
+.customize[open] summary::before { content: "\2212  "; }
+.customize summary:hover { border-color: var(--accent); }
+.customize summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.customize-body { padding-top: 0.9rem; }
+.customize[open] .customize-body { animation: fadeUp 0.25s ease both; }
+.customize-body > .field:last-child { margin-bottom: 0; }
+
+/* === Live clock === */
+.site-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; }
+.live-clock { margin-left: auto; text-align: right; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.live-clock strong { display: block; font-size: 1.25rem; }
+.live-clock span { color: var(--text-muted); font-size: 0.85rem; }
+@media print { .live-clock { display: none; } }
+
+/* === Saved trips === */
+.saved-box { margin: 0.9rem 0 0; }
+.saved-list { list-style: none; margin: 0; padding-left: 0; }
+.saved-list li { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
+.saved-list .btn-secondary:first-child { flex: 1; min-width: 0; text-align: left; }
+
+/* === Mobile polish === */
+@media screen and (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media screen and (max-width: 600px) {
+  .page { padding: 1rem 0.75rem 2rem; }
+  .panel { padding: 1rem; }
+  input, select, textarea, .email-bar input[type="email"] { font-size: 16px; }
+  .toolbar-actions { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .btn-secondary { min-height: 44px; }
+  .email-bar .btn-secondary { width: 100%; }
+  #result-state .table-wrap table { min-width: 34rem; }
+}
 </style>
 </head>
 <body>
@@ -902,6 +1006,10 @@ textarea:hover {
           <h1>Trip Planner</h1>
           <p class="subtitle">AI-crafted itineraries with stays, routes, and budgets</p>
         </div>
+      </div>
+      <div class="live-clock">
+        <strong id="clock-time"></strong>
+        <span id="clock-date"></span>
       </div>
     </header>
 
@@ -955,6 +1063,37 @@ textarea:hover {
             <input id="start_date" name="start_date" type="date" required>
           </div>
 
+          <details class="customize">
+            <summary>Customize trip <span class="optional">(optional)</span></summary>
+            <div class="customize-body">
+          <div class="field">
+            <label for="origin">Origin city</label>
+            <input id="origin" placeholder="e.g. Pune" maxlength="60">
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="pace">Trip pace</label>
+              <select id="pace">
+                <option value="">No preference</option>
+                <option>Relaxed</option>
+                <option>Balanced</option>
+                <option>Packed</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="transport">Local transport</label>
+              <select id="transport">
+                <option value="">Any</option>
+                <option>Public transport</option>
+                <option>Cab</option>
+                <option>Rental</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="diet">Dietary needs</label>
+            <input id="diet" placeholder="e.g. Vegetarian, Jain" maxlength="60">
+          </div>
           <div class="field">
             <label for="interests">Interests <span class="optional">(optional)</span></label>
             <input id="interests" name="interests" placeholder="Street food, history, coastal views" maxlength="300">
@@ -962,13 +1101,20 @@ textarea:hover {
 
           <div class="field">
             <label for="requirements">Special requirements <span class="optional">(optional)</span></label>
-            <textarea id="requirements" name="requirements" rows="3" placeholder="Vehicle for 4 + luggage, stay near city center..." maxlength="500"></textarea>
+            <textarea id="requirements" name="requirements" rows="3" placeholder="Vehicle for 4 + luggage, stay near city center..." maxlength="280"></textarea>
           </div>
+
+            </div>
+          </details>
 
           <button id="submit-btn" type="submit" class="btn-primary">
             Plan my trip
           </button>
         </form>
+        <details id="saved-box" class="customize saved-box" hidden>
+          <summary>Saved trips <span id="saved-count" class="optional"></span></summary>
+          <ul id="saved-list" class="customize-body saved-list"></ul>
+        </details>
       </aside>
 
       <section class="panel result-panel" aria-live="polite">
@@ -1636,6 +1782,146 @@ emailBar.addEventListener("submit", async (event) => {
   }
 });
 
+</script>
+<script>
+/* UI upgrade: watches the page, leaves the app's functions untouched */
+(() => {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const loading = document.getElementById("loading-state");
+  const output = document.getElementById("plan-output");
+
+  // On narrow screens, bring the loading panel into view after submit.
+  new MutationObserver(() => {
+    if (!loading.hidden && window.matchMedia("(max-width: 900px)").matches) {
+      document.querySelector(".result-panel").scrollIntoView({
+        behavior: reduced.matches ? "auto" : "smooth",
+        block: "start",
+      });
+    }
+  }).observe(loading, { attributes: true, attributeFilter: ["hidden"] });
+
+  // Animate each day card when it scrolls into view.
+  if (!("IntersectionObserver" in window) || !Element.prototype.animate) return;
+  const reveal = new IntersectionObserver((entries) => {
+    entries.filter((e) => e.isIntersecting).forEach((entry, i) => {
+      reveal.unobserve(entry.target);
+      if (reduced.matches) return;
+      entry.target.animate(
+        [{ opacity: 0, transform: "translateY(24px)" }, { opacity: 1, transform: "none" }],
+        { duration: 500, delay: i * 90, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
+      );
+    });
+  }, { threshold: 0.1 });
+
+  new MutationObserver(() => {
+    reveal.disconnect();
+    output.querySelectorAll(".day-card").forEach((card) => reveal.observe(card));
+  }).observe(output, { childList: true });
+})();
+</script>
+<script>
+/* Adds the extra choices to "requirements", which the backend already reads */
+document.getElementById("trip-form").addEventListener("formdata", ({ formData }) => {
+  const extras = [
+    ["origin", "Origin city"],
+    ["pace", "Trip pace"],
+    ["transport", "Local transport"],
+    ["diet", "Dietary needs"],
+  ]
+    .map(([id, label]) => [label, document.getElementById(id).value.trim()])
+    .filter(([, value]) => value)
+    .map(([label, value]) => `${label}: ${value}.`);
+  if (!extras.length) return;
+  const text = [...extras, formData.get("requirements").trim()].join(" ").trim();
+  formData.set("requirements", text.slice(0, 500));
+});
+</script>
+<script>
+/* Live clock, using the viewer's own device time */
+(() => {
+  const time = document.getElementById("clock-time");
+  const date = document.getElementById("clock-date");
+  const tick = () => {
+    const now = new Date();
+    time.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    date.textContent = now.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  };
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+<script>
+/* Saved trips: keeps the 5 most recent plans in this browser */
+(() => {
+  const KEY = "tripPlanner.saved";
+  const box = document.getElementById("saved-box");
+  const list = document.getElementById("saved-list");
+  const count = document.getElementById("saved-count");
+  const drawMap = renderTripMap;
+
+  const load = () => {
+    try {
+      const data = JSON.parse(localStorage.getItem(KEY));
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
+    }
+  };
+  const store = (trips) => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(trips));
+    } catch {
+      console.warn("Could not save trips in this browser.");
+    }
+  };
+
+  function button(text, onClick) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "btn-secondary";
+    el.textContent = text;
+    el.addEventListener("click", onClick);
+    return el;
+  }
+
+  function open(item) {
+    if (submitBtn.disabled) return; // a new plan is being generated
+    latestTrip = item.trip;
+    latestMarkdown = item.markdown;
+    emailBar.hidden = true;
+    renderTripMeta(item.trip);
+    planOutput.innerHTML = renderTripPlan(item.plan);
+    showView("result");
+    drawMap(item.plan.locations, item.plan, item.trip);
+    document.querySelector(".result-panel").scrollIntoView({ block: "start" });
+  }
+
+  function draw() {
+    const trips = load();
+    box.hidden = !trips.length;
+    count.textContent = `(${trips.length})`;
+    list.replaceChildren(...trips.map((item) => {
+      const row = document.createElement("li");
+      const name = `${item.trip.city}, ${item.trip.days}d, ${item.trip.start_date}`;
+      const remove = button("\u2715", () => {
+        store(load().filter((t) => t.id !== item.id));
+        draw();
+      });
+      remove.setAttribute("aria-label", `Delete ${name}`);
+      row.append(button(name, () => open(item)), remove);
+      return row;
+    }));
+  }
+
+  // The app calls renderTripMap once for each new result, so save it there.
+  renderTripMap = (locations, plan, trip) => {
+    store([{ id: Date.now(), trip, plan, markdown: latestMarkdown }, ...load()].slice(0, 5));
+    draw();
+    return drawMap(locations, plan, trip);
+  };
+
+  draw();
+})();
 </script>
 </body>
 </html>
