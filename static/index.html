@@ -25,7 +25,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0f1619;
     --surface: #172126;
     --surface-subtle: #1c282e;
@@ -40,6 +40,204 @@
     --danger-text: #f6b3b3;
     --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1619;
+  --surface: #172126;
+  --surface-subtle: #1c282e;
+  --border: #2a3a42;
+  --text: #e9f0f2;
+  --text-muted: #9ab0b8;
+  --accent: #22a0a8;
+  --accent-hover: #2cb5be;
+  --accent-soft: rgba(34, 160, 168, 0.14);
+  --danger-bg: rgba(180, 52, 52, 0.16);
+  --danger-border: rgba(220, 90, 90, 0.4);
+  --danger-text: #f6b3b3;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-left: auto;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: translateY(-1px);
+}
+
+@media print {
+  .theme-toggle { display: none !important; }
+  .toast-container { display: none !important; }
+  .back-to-top { display: none !important; }
+}
+
+.city-autocomplete {
+  position: relative;
+}
+
+.city-suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  margin-top: 0.3rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+  animation: fadeUp 0.16s ease both;
+}
+
+.city-suggestion-item {
+  width: 100%;
+  display: block;
+  padding: 0.55rem 0.78rem;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.city-suggestion-item:last-child {
+  border-bottom: 0;
+}
+
+.city-suggestion-item:hover,
+.city-suggestion-item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.city-suggestion-sub {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.back-to-top {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 9997;
+  width: 2.6rem;
+  height: 2.6rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--accent);
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.2);
+  opacity: 0;
+  transform: translateY(12px) scale(0.9);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.back-to-top.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.back-to-top:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: translateY(-2px) scale(1.04);
+}
+
+.toast-container {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  pointer-events: none;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes toastOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(10px) scale(0.96); }
+}
+
+.toast {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 320px;
+  padding: 0.65rem 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  animation: toastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast.is-success {
+  border-color: rgba(22, 163, 74, 0.45);
+}
+
+.toast.is-error {
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.toast.is-leaving {
+  animation: toastOut 0.22s ease forwards;
 }
 
 *,
@@ -603,6 +801,70 @@ textarea {
   color: var(--accent);
 }
 
+.day-card-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0 0 0.45rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.day-card.is-collapsed .day-card-toggle {
+  padding-bottom: 0;
+  border-bottom-color: transparent;
+}
+
+.day-chevron {
+  flex-shrink: 0;
+  font-size: 0.9rem;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.day-card.is-collapsed .day-chevron {
+  transform: rotate(-90deg);
+}
+
+.day-card-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  opacity: 1;
+}
+
+.day-card-inner {
+  overflow: hidden;
+}
+
+.day-card-inner > ul {
+  margin-top: 0.65rem;
+  margin-bottom: 0;
+}
+
+.day-card.is-collapsed .day-card-body {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+@media print {
+  .day-card.is-collapsed .day-card-body {
+    grid-template-rows: 1fr !important;
+    opacity: 1 !important;
+  }
+  .day-chevron { display: none !important; }
+}
+
 .day-card > :last-child {
   margin-bottom: 0;
 }
@@ -1035,6 +1297,7 @@ textarea:hover {
 </style>
 </head>
 <body>
+  <button type="button" id="back-to-top" class="back-to-top" aria-label="Back to top" title="Back to top">↑</button>
   <div class="page">
     <header class="site-header">
       <div class="brand">
@@ -1044,9 +1307,12 @@ textarea:hover {
           <p class="subtitle">AI-crafted itineraries with stays, routes, and budgets</p>
         </div>
       </div>
-      <div class="live-clock">
-        <strong id="clock-time"></strong>
-        <span id="clock-date"></span>
+      <div class="header-right">
+        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle dark and light mode"></button>
+        <div class="live-clock">
+          <strong id="clock-time"></strong>
+          <span id="clock-date"></span>
+        </div>
       </div>
     </header>
 
@@ -1054,9 +1320,10 @@ textarea:hover {
       <aside class="panel form-panel" aria-label="Trip details">
         <h2 class="panel-title">Plan your trip</h2>
         <form id="trip-form">
-          <div class="field">
+          <div class="field city-autocomplete">
             <label for="city">Destination</label>
-            <input id="city" name="city" placeholder="e.g. Mumbai, India" required minlength="2" maxlength="100">
+            <input id="city" name="city" placeholder="e.g. Mumbai, India" autocomplete="off" required minlength="2" maxlength="100">
+            <div id="city-suggestions" class="city-suggestions" role="listbox" aria-label="Destination suggestions" hidden></div>
           </div>
 
           <div class="row-2">
@@ -1225,6 +1492,7 @@ textarea:hover {
       </section>
     </main>
   </div>
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>
@@ -1253,6 +1521,31 @@ const emailSendBtn = document.getElementById("email-send-btn");
 const emailStatus = document.getElementById("email-status");
 const cancelBtn = document.getElementById("cancel-btn");
 const mapFilters = document.getElementById("map-filters");
+const toastContainer = document.getElementById("toast-container");
+const backToTopBtn = document.getElementById("back-to-top");
+
+if (backToTopBtn) {
+  const toggleBackToTop = () => {
+    backToTopBtn.classList.toggle("is-visible", window.scrollY > 320);
+  };
+  window.addEventListener("scroll", toggleBackToTop, { passive: true });
+  backToTopBtn.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  toggleBackToTop();
+}
+
+function showToast(message, type = "info") {
+  if (!toastContainer || !message) return;
+  const el = document.createElement("div");
+  el.className = `toast${type === "success" ? " is-success" : type === "error" ? " is-error" : ""}`;
+  el.textContent = message;
+  toastContainer.appendChild(el);
+  setTimeout(() => {
+    el.classList.add("is-leaving");
+    el.addEventListener("animationend", () => el.remove(), { once: true });
+  }, 2800);
+}
 
 const STAGE_ORDER = ["researcher", "optimizer", "writer"];
 const DAY_ROUTE_COLORS = ["#e06d1f", "#2563eb", "#7c3aed", "#059669", "#db2777", "#d97706"];
@@ -1360,19 +1653,30 @@ function renderTripPlan(plan) {
     })
     .join("");
 
-  const daysHtml = (plan.days || [])
-    .map(
-      (day) => `<section class="day-card">
-        <h3>Day ${escapeHtml(day.day_number)}: ${escapeHtml(day.title)}</h3>
-        <ul>
-          <li><strong>Morning:</strong> ${escapeHtml(day.morning)}</li>
-          <li><strong>Afternoon:</strong> ${escapeHtml(day.afternoon)}</li>
-          <li><strong>Evening:</strong> ${escapeHtml(day.evening)}</li>
-          <li><strong>Routes &amp; Tips:</strong> ${escapeHtml(day.routes_and_tips)}</li>
-          <li><strong>Estimated Cost:</strong> ${escapeHtml(day.estimated_cost)}</li>
-        </ul>
-      </section>`
-    )
+  const days = plan.days || [];
+  // Keep all cards open for short trips (1–3 days); for 4+ days, open Day 1 and collapse the rest.
+  const collapseAfterFirst = days.length >= 4;
+  const daysHtml = days
+    .map((day, idx) => {
+      const collapsed = collapseAfterFirst && idx > 0;
+      return `<section class="day-card${collapsed ? " is-collapsed" : ""}">
+        <button type="button" class="day-card-toggle" aria-expanded="${!collapsed}">
+          <span>Day ${escapeHtml(day.day_number)}: ${escapeHtml(day.title)}</span>
+          <span class="day-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="day-card-body">
+          <div class="day-card-inner">
+            <ul>
+              <li><strong>Morning:</strong> ${escapeHtml(day.morning)}</li>
+              <li><strong>Afternoon:</strong> ${escapeHtml(day.afternoon)}</li>
+              <li><strong>Evening:</strong> ${escapeHtml(day.evening)}</li>
+              <li><strong>Routes &amp; Tips:</strong> ${escapeHtml(day.routes_and_tips)}</li>
+              <li><strong>Estimated Cost:</strong> ${escapeHtml(day.estimated_cost)}</li>
+            </ul>
+          </div>
+        </div>
+      </section>`;
+    })
     .join("");
 
   const budgetRows = (plan.budget_items || [])
@@ -1822,6 +2126,7 @@ form.addEventListener("submit", async (event) => {
           planOutput.innerHTML = renderTripPlan(parsed.data.plan);
           showView("result");
           renderTripMap(parsed.data.plan.locations, parsed.data.plan, payload);
+          showToast("Trip plan ready!", "success");
           receivedResult = true;
         } else if (parsed.event === "error") {
           throw new Error(parsed.data.detail || "Couldn't create the plan. Check the terminal.");
@@ -1835,6 +2140,7 @@ form.addEventListener("submit", async (event) => {
   } catch (err) {
     if (err.name === "AbortError") {
       showView(latestMarkdown ? "result" : "empty");
+      showToast("Request cancelled", "info");
       return;
     }
     errorMessage.textContent =
@@ -1856,17 +2162,28 @@ cancelBtn.addEventListener("click", () => {
   }
 });
 
+planOutput.addEventListener("click", (event) => {
+  const toggle = event.target.closest(".day-card-toggle");
+  if (!toggle) return;
+  const card = toggle.closest(".day-card");
+  if (!card) return;
+  const isCollapsed = card.classList.toggle("is-collapsed");
+  toggle.setAttribute("aria-expanded", String(!isCollapsed));
+});
+
 copyBtn.addEventListener("click", async () => {
   if (!latestMarkdown) return;
   try {
     await navigator.clipboard.writeText(latestMarkdown);
     const original = copyBtn.textContent;
     copyBtn.textContent = "Copied!";
+    showToast("Copied to clipboard!", "success");
     setTimeout(() => {
       copyBtn.textContent = original;
     }, 1500);
   } catch {
     copyBtn.textContent = "Copy failed";
+    showToast("Copy failed", "error");
     setTimeout(() => {
       copyBtn.textContent = "Copy";
     }, 1500);
@@ -1885,6 +2202,7 @@ downloadBtn.addEventListener("click", () => {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  showToast(`Downloaded ${filename}`, "success");
 });
 
 function addDaysToDateStr(dateStr, daysToAdd) {
@@ -2100,9 +2418,11 @@ emailBar.addEventListener("submit", async (event) => {
       ? `PDF sent to ${toEmail}!`
       : `Sent to ${toEmail}!`;
     emailStatus.className = "email-status is-success";
+    showToast(emailStatus.textContent, "success");
   } catch (err) {
     emailStatus.textContent = err.message || "Couldn't send the email.";
     emailStatus.className = "email-status is-error";
+    showToast(emailStatus.textContent, "error");
   } finally {
     emailSendBtn.disabled = false;
     emailSendBtn.textContent = "Send";
@@ -2166,6 +2486,34 @@ document.getElementById("trip-form").addEventListener("formdata", ({ formData })
 <script>
 /* Live clock, using the viewer's own device time */
 (() => {
+  const THEME_KEY = "tripPlanner.theme";
+  const themeBtn = document.getElementById("theme-toggle");
+  const root = document.documentElement;
+
+  const getCurrentTheme = () => {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  };
+
+  const applyTheme = (theme) => {
+    root.dataset.theme = theme;
+    if (themeBtn) {
+      themeBtn.textContent = theme === "dark" ? "☀️ Light" : "🌙 Dark";
+      themeBtn.setAttribute("aria-pressed", String(theme === "dark"));
+    }
+  };
+
+  applyTheme(getCurrentTheme());
+
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const next = root.dataset.theme === "dark" ? "light" : "dark";
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme(next);
+    });
+  }
+
   const time = document.getElementById("clock-time");
   const date = document.getElementById("clock-date");
   const tick = () => {
@@ -2175,6 +2523,134 @@ document.getElementById("trip-form").addEventListener("formdata", ({ formData })
   };
   tick();
   setInterval(tick, 1000);
+})();
+</script>
+<script>
+/* Destination autocomplete using OpenStreetMap Photon (free, no API key) */
+(() => {
+  const input = document.getElementById("city");
+  const list = document.getElementById("city-suggestions");
+  if (!input || !list) return;
+
+  let timer = null;
+  let controller = null;
+  let items = [];
+  let activeIndex = -1;
+
+  const hide = () => {
+    list.hidden = true;
+    list.innerHTML = "";
+    items = [];
+    activeIndex = -1;
+  };
+
+  const formatPlace = (props) => {
+    const primary = props.name || "";
+    const parts = [props.state, props.country].filter((p) => p && p !== primary);
+    const subtitle = parts.join(", ");
+    const full = [primary, ...parts].filter(Boolean).join(", ");
+    return { primary, subtitle, full };
+  };
+
+  const selectIndex = (idx) => {
+    const chosen = items[idx];
+    if (!chosen) return;
+    input.value = chosen.full;
+    hide();
+  };
+
+  const updateActive = () => {
+    list.querySelectorAll(".city-suggestion-item").forEach((el, i) => {
+      el.classList.toggle("is-active", i === activeIndex);
+    });
+  };
+
+  const render = (features) => {
+    const seen = new Set();
+    items = [];
+    for (const f of features || []) {
+      const place = formatPlace(f.properties || {});
+      if (!place.primary || seen.has(place.full)) continue;
+      seen.add(place.full);
+      items.push(place);
+    }
+    if (!items.length) {
+      hide();
+      return;
+    }
+    activeIndex = -1;
+    list.replaceChildren(
+      ...items.map((place, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "city-suggestion-item";
+        btn.setAttribute("role", "option");
+        const title = document.createElement("span");
+        title.textContent = place.primary;
+        btn.appendChild(title);
+        if (place.subtitle) {
+          const sub = document.createElement("span");
+          sub.className = "city-suggestion-sub";
+          sub.textContent = place.subtitle;
+          btn.appendChild(sub);
+        }
+        btn.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          selectIndex(idx);
+        });
+        return btn;
+      })
+    );
+    list.hidden = false;
+  };
+
+  const fetchSuggestions = async (query) => {
+    if (controller) controller.abort();
+    controller = new AbortController();
+    try {
+      const res = await fetch(
+        `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=6&lang=en&layer=city&layer=state&layer=country`,
+        { signal: controller.signal }
+      );
+      if (!res.ok) return hide();
+      const data = await res.json();
+      render(data.features || []);
+    } catch (err) {
+      if (err.name !== "AbortError") hide();
+    }
+  };
+
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) {
+      hide();
+      return;
+    }
+    timer = setTimeout(() => fetchSuggestions(q), 280);
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (list.hidden || !items.length) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      activeIndex = (activeIndex + 1) % items.length;
+      updateActive();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      activeIndex = (activeIndex - 1 + items.length) % items.length;
+      updateActive();
+    } else if (e.key === "Enter" && activeIndex >= 0) {
+      e.preventDefault();
+      selectIndex(activeIndex);
+    } else if (e.key === "Escape") {
+      hide();
+    }
+  });
+
+  input.addEventListener("blur", () => {
+    setTimeout(hide, 120);
+  });
 })();
 </script>
 <script>
