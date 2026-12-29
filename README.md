@@ -1,52 +1,50 @@
 # AI Trip Planner Agent
 
-A multi-agent **CrewAI** + **FastAPI** web app that turns a trip brief into a structured, day-by-day travel itinerary with live web search, configurable currency budgets, real-time streaming progress, and an interactive map.
+A full-stack **CrewAI** + **FastAPI** web app that turns a trip brief into a structured, day-by-day itinerary with live web search, real-time progress streaming, an interactive map, PDF-over-email delivery, and Google Calendar export.
+
+![AI Trip Planner Dashboard](assets/dashboard-collage.png)
 
 ## Features
 
-- **Multi-Agent Pipeline** — Three specialized CrewAI agents collaborate in sequence:
-  - **Researcher** — Finds stays and attractions (uses **Serper** or **Tavily** live web search when configured).
-  - **Optimizer** — Plans efficient day-wise routes and cost estimates in your chosen currency (`INR`, `USD`, `EUR`, `GBP`, `JPY`, `AED`, `SGD`, `AUD`, `CAD`).
-  - **Writer** — Produces a typed **Pydantic** `TripPlan` schema rendered into clean tables, day cards, and exportable Markdown.
-- **Real-Time Progress Streaming (SSE)** — Streams live agent stage updates (`1. Researcher` → `2. Optimizer` → `3. Writer`) from FastAPI to the browser.
-- **Interactive Live Map** — Plots recommended stays and attractions on a **Leaflet + OpenStreetMap** map with popups and direct Google Maps links (with automatic Nominatim geocoding fallback).
-- **Single-File Polished UI** — Responsive glassmorphism frontend with dark/light mode, copy, `.md` download, and print/PDF support.
+- **Multi-Agent Crew (`crew.py`)** — Three sequential CrewAI agents (**Researcher → Optimizer → Writer**) with optional **Serper / Tavily** live web search and typed **Pydantic** outputs (`TripPlan`, `MapLocation`).
+- **Real-Time Streaming (SSE)** — Streams live agent progress (`1. Researcher` → `2. Optimizer` → `3. Writer`) over `POST /plan/stream` with a **Cancel** button (`AbortController`).
+- **Interactive Map & Routes** — Plots stays and attractions on **Leaflet + OpenStreetMap** with day filter pills, a toggleable **Show Routes** button (**OSRM** real street routing), Google Maps links, and Nominatim geocoding fallback.
+- **Smart UI** — Single-file frontend (`static/index.html`) with city/state/country autocomplete (**Photon**), dark/light mode toggle, saved trips (`localStorage`), collapsible day cards, toast notifications, and back-to-top button.
+- **Export & Share (0 Extra Tokens)** — Copy, download `.md`, print/PDF, send formatted **PDF via SMTP email**, or open in **Google Calendar**.
+- **Multi-Currency Budgets** — Supports `INR`, `USD`, `EUR`, `GBP`, `JPY`, `AED`, `SGD`, `AUD`, and `CAD`.
 
 ## Quick Start
 
-1. **Install dependencies** (requires Python `>=3.12` and `uv`):
-   ```powershell
-   uv sync
-   ```
+```powershell
+# 1. Install dependencies (Python >= 3.12, uv)
+uv sync
 
-2. **Configure environment variables**:
-   Copy `.env.example` to `.env` and add your API key:
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   GEMINI_MODEL=gemini/gemini-3.8-flash   # optional
-   SERPER_API_KEY=                        # optional (live web search)
-   TAVILY_API_KEY=                        # optional (alternative web search)
-   ```
+# 2. Copy .env.example to .env and add your keys
+copy .env.example .env
 
-3. **Run the web app**:
-   ```powershell
-   uv run uvicorn api:app --reload
-   ```
-   Open **http://127.0.0.1:8000** in your browser.
+# 3. Start the web app
+uv run uvicorn api:app --reload
+```
 
-4. **Or run the CLI script**:
-   ```powershell
-   uv run python main.py
-   ```
+Open **http://127.0.0.1:8000** (or run the standalone CLI with `uv run python main.py`).
+
+## Environment Variables (`.env`)
+
+| Variable | Required | Purpose |
+| :--- | :--- | :--- |
+| `GEMINI_API_KEY` | Yes | Google Gemini API key |
+| `GEMINI_MODEL` | No | Override default model (e.g. `gemini/gemini-3.8-flash`) |
+| `SERPER_API_KEY` / `TAVILY_API_KEY` | No | Enable live web search on the Researcher agent |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | No | Enable PDF email delivery (Gmail requires an App Password) |
 
 ## Project Structure
 
-- `crew.py` — Shared CrewAI pipeline, Pydantic schemas (`TripRequest`, `TripPlan`, `MapLocation`), model config, and search tool loader.
-- `api.py` — FastAPI server with `GET /health`, `POST /plan`, and SSE streaming `POST /plan/stream`.
-- `main.py` — Standalone CLI example reusing `crew.py`.
-- `static/index.html` — Self-contained frontend (HTML, CSS, JS, and Leaflet map).
-- `.env.example` — Template for required and optional environment variables.
+- `crew.py` — Shared CrewAI pipeline, Pydantic schemas, model & search tool config
+- `api.py` — FastAPI server (`GET /health`, `POST /plan`, `POST /plan/stream`, `POST /email`)
+- `main.py` — Standalone CLI script reusing `crew.py`
+- `static/index.html` — Self-contained frontend (HTML, CSS, JS, Leaflet, OSRM, html2pdf)
+- `.env.example` — Environment variable template
 
 ## Tech Stack
 
-`Python` · `CrewAI` · `FastAPI` · `Pydantic` · `Google Gemini` · `Serper / Tavily` · `Leaflet & OpenStreetMap` · `Server-Sent Events`
+`Python` · `CrewAI` · `FastAPI` · `Pydantic` · `Google Gemini` · `Serper / Tavily` · `Leaflet / OpenStreetMap / OSRM` · `Photon` · `SSE` · `SMTP` · `html2pdf.js`
