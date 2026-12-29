@@ -995,6 +995,43 @@ textarea:hover {
   .email-bar .btn-secondary { width: 100%; }
   #result-state .table-wrap table { min-width: 34rem; }
 }
+
+.map-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.7rem;
+}
+
+.map-filter-btn {
+  padding: 0.3rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.15s ease;
+}
+
+.map-filter-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.map-filter-btn.is-active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.cancel-btn {
+  margin-top: 1rem;
+  padding: 0.45rem 1.05rem;
+}
 </style>
 </head>
 <body>
@@ -1148,6 +1185,7 @@ textarea:hover {
             <li class="progress-step" data-stage="writer">3. Writer</li>
           </ol>
           <p class="loading-note">Live progress from CrewAI agents. Elapsed: <span id="elapsed-time">0:00</span></p>
+          <button type="button" id="cancel-btn" class="btn-secondary cancel-btn">Cancel</button>
         </div>
 
         <div id="error-state" class="error-state" hidden role="alert">
@@ -1162,6 +1200,7 @@ textarea:hover {
               <button type="button" id="copy-btn" class="btn-secondary">Copy</button>
               <button type="button" id="download-btn" class="btn-secondary">Download .md</button>
               <button type="button" id="print-btn" class="btn-secondary">Print / PDF</button>
+              <button type="button" id="calendar-btn" class="btn-secondary">Add to Calendar</button>
               <button type="button" id="email-toggle-btn" class="btn-secondary">Email Summary</button>
             </div>
           </div>
@@ -1178,6 +1217,7 @@ textarea:hover {
                 <span class="legend-item"><span class="legend-dot dot-attraction"></span>Attractions</span>
               </div>
             </div>
+            <div id="map-filters" class="map-filters" role="group" aria-label="Filter map locations"></div>
             <div id="trip-map" class="trip-map" aria-label="Map of recommended locations"></div>
           </div>
           <article id="plan-output" class="markdown"></article>
@@ -1205,18 +1245,28 @@ const planOutput = document.getElementById("plan-output");
 const copyBtn = document.getElementById("copy-btn");
 const downloadBtn = document.getElementById("download-btn");
 const printBtn = document.getElementById("print-btn");
+const calendarBtn = document.getElementById("calendar-btn");
 const emailToggleBtn = document.getElementById("email-toggle-btn");
 const emailBar = document.getElementById("email-bar");
 const emailInput = document.getElementById("email-input");
 const emailSendBtn = document.getElementById("email-send-btn");
 const emailStatus = document.getElementById("email-status");
+const cancelBtn = document.getElementById("cancel-btn");
+const mapFilters = document.getElementById("map-filters");
 
 const STAGE_ORDER = ["researcher", "optimizer", "writer"];
+const DAY_ROUTE_COLORS = ["#e06d1f", "#2563eb", "#7c3aed", "#059669", "#db2777", "#d97706"];
 
 let latestMarkdown = "";
+let latestPlan = null;
 let latestTrip = null;
 let timerInterval = null;
 let tripMapInstance = null;
+let tripMapLayerGroup = null;
+let latestMapLocations = [];
+let showMapRoutes = false;
+let currentMapFilter = "all";
+let activeAbortController = null;
 
 // Default start date to tomorrow for convenience.
 const startDateInput = document.getElementById("start_date");
@@ -1458,40 +1508,108 @@ async function resolveMapLocations(plan, trip) {
   return resolved;
 }
 
-async function renderTripMap(locations, plan, trip) {
-  if (typeof L === "undefined") {
-    mapSection.hidden = true;
-    return;
+function drawRoadRoutes(byDay, showSummary) {
+  let summaryEl = document.getElementById("map-route-summary");
+  if (!summaryEl && mapFilters && mapFilters.parentNode) {
+    summaryEl = document.createElement("div");
+    summaryEl.id = "map-route-summary";
+    summaryEl.style.cssText = "font-size:0.82rem;color:var(--text-muted);margin:-0.25rem 0 0.65rem;";
+    mapFilters.insertAdjacentElement("afterend", summaryEl);
   }
+  if (summaryEl) summaryEl.textContent = "";
 
-  const valid = await resolveMapLocations(plan || { locations }, trip);
-  if (!valid.length) {
-    mapSection.hidden = true;
-    return;
+  byDay.forEach(async (points, dayNum) => {
+    if (points.length < 2) return;
+    const coords = points.map(([lat, lon]) => `${lon},${lat}`).join(";");
+    const routeColor = DAY_ROUTE_COLORS[(dayNum - 1) % DAY_ROUTE_COLORS.length];
+
+    try {
+      const res = await fetch(
+        `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const route = data?.routes?.[0];
+      if (!route?.geometry?.coordinates?.length || !tripMapLayerGroup) return;
+
+      const latLngs = route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+
+      // Subtle white casing underneath for crisp contrast on busy map streets.
+      L.polyline(latLngs, {
+        color: "#ffffff",
+        weight: 6,
+        opacity: 0.75,
+        lineJoin: "round",
+        lineCap: "round",
+      }).addTo(tripMapLayerGroup);
+
+      L.polyline(latLngs, {
+        color: routeColor,
+        weight: 3.5,
+        opacity: 0.9,
+        lineJoin: "round",
+        lineCap: "round",
+      }).addTo(tripMapLayerGroup);
+
+      if (showSummary && summaryEl && Number.isFinite(route.distance) && Number.isFinite(route.duration)) {
+        const km = (route.distance / 1000).toFixed(1);
+        const mins = Math.max(1, Math.round(route.duration / 60));
+        summaryEl.textContent = `Day ${dayNum} road route: ~${km} km · ${mins} min driving (via OSRM)`;
+      }
+    } catch {
+      // Silently skip route if OSRM is unavailable (never draw straight lines).
+    }
+  });
+}
+
+function drawMapLayer(filterKey) {
+  if (!tripMapInstance || !tripMapLayerGroup) return;
+  tripMapLayerGroup.clearLayers();
+
+  const filtered = latestMapLocations.filter((loc) => {
+    const isStay = String(loc.kind).toLowerCase() === "stay";
+    if (filterKey === "all") return true;
+    if (filterKey === "stays") return isStay;
+    if (filterKey.startsWith("day-")) {
+      const targetDay = Number(filterKey.slice(4));
+      return !isStay && Number(loc.day_number) === targetDay;
+    }
+    return true;
+  });
+
+  if (!filtered.length) return;
+
+  // Fetch real street routes via OSRM only when the "Show Routes" toggle is on.
+  if (showMapRoutes) {
+    const byDay = new Map();
+    filtered.forEach((loc) => {
+      const isStay = String(loc.kind).toLowerCase() === "stay";
+      if (!isStay && Number(loc.day_number) > 0) {
+        const d = Number(loc.day_number);
+        if (!byDay.has(d)) byDay.set(d, []);
+        byDay.get(d).push([loc.latitude, loc.longitude]);
+      }
+    });
+    drawRoadRoutes(byDay, filterKey.startsWith("day-"));
+  } else {
+    const summaryEl = document.getElementById("map-route-summary");
+    if (summaryEl) summaryEl.textContent = "";
   }
-
-  mapSection.hidden = false;
-
-  if (tripMapInstance) {
-    tripMapInstance.remove();
-    tripMapInstance = null;
-  }
-
-  tripMapInstance = L.map("trip-map");
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 18,
-    attribution: "&copy; OpenStreetMap contributors",
-  }).addTo(tripMapInstance);
 
   const bounds = [];
 
-  valid.forEach((loc) => {
+  filtered.forEach((loc) => {
     const isStay = String(loc.kind).toLowerCase() === "stay";
-    const color = isStay ? "#0b6e75" : "#e06d1f";
+    const dayNum = Number(loc.day_number) || 0;
+    const color = isStay
+      ? "#0b6e75"
+      : dayNum
+      ? DAY_ROUTE_COLORS[(dayNum - 1) % DAY_ROUTE_COLORS.length]
+      : "#e06d1f";
     const badgeLabel = isStay
       ? "Stay"
-      : loc.day_number
-      ? `Day ${loc.day_number} · Attraction`
+      : dayNum
+      ? `Day ${dayNum} · Attraction`
       : "Attraction";
 
     const marker = L.circleMarker([loc.latitude, loc.longitude], {
@@ -1500,8 +1618,8 @@ async function renderTripMap(locations, plan, trip) {
       color: "#ffffff",
       weight: 2,
       opacity: 1,
-      fillOpacity: 0.92,
-    }).addTo(tripMapInstance);
+      fillOpacity: 0.94,
+    }).addTo(tripMapLayerGroup);
 
     const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
       `${loc.latitude},${loc.longitude}`
@@ -1519,7 +1637,7 @@ async function renderTripMap(locations, plan, trip) {
 
     marker.bindPopup(
       `<div class="map-popup">
-        <span class="map-popup-badge ${isStay ? "is-stay" : "is-attraction"}">${escapeHtml(badgeLabel)}</span>
+        <span class="map-popup-badge ${isStay ? "is-stay" : "is-attraction"}" style="background:${color}">${escapeHtml(badgeLabel)}</span>
         <strong>${escapeHtml(loc.name)}</strong>
         ${details}
         <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
@@ -1534,6 +1652,82 @@ async function renderTripMap(locations, plan, trip) {
   } else {
     tripMapInstance.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
   }
+}
+
+function renderMapFilters(locations) {
+  if (!mapFilters) return;
+  const hasStays = locations.some((l) => String(l.kind).toLowerCase() === "stay");
+  const dayNumbers = Array.from(
+    new Set(
+      locations
+        .filter((l) => String(l.kind).toLowerCase() !== "stay" && Number(l.day_number) > 0)
+        .map((l) => Number(l.day_number))
+    )
+  ).sort((a, b) => a - b);
+
+  const buttons = [{ key: "all", label: "All Locations" }];
+  if (hasStays) buttons.push({ key: "stays", label: "Stays" });
+  dayNumbers.forEach((d) => buttons.push({ key: `day-${d}`, label: `Day ${d}` }));
+
+  mapFilters.innerHTML =
+    buttons
+      .map(
+        (b, idx) =>
+          `<button type="button" class="map-filter-btn${idx === 0 ? " is-active" : ""}" data-filter="${b.key}">${escapeHtml(b.label)}</button>`
+      )
+      .join("") +
+    `<button type="button" id="toggle-routes-btn" class="map-filter-btn${showMapRoutes ? " is-active" : ""}" style="margin-left:auto;">${showMapRoutes ? "Hide Routes" : "Show Routes"}</button>`;
+
+  mapFilters.querySelectorAll(".map-filter-btn[data-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      mapFilters.querySelectorAll(".map-filter-btn[data-filter]").forEach((b) => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      currentMapFilter = btn.dataset.filter;
+      drawMapLayer(currentMapFilter);
+    });
+  });
+
+  const toggleRoutesBtn = document.getElementById("toggle-routes-btn");
+  if (toggleRoutesBtn) {
+    toggleRoutesBtn.addEventListener("click", () => {
+      showMapRoutes = !showMapRoutes;
+      toggleRoutesBtn.classList.toggle("is-active", showMapRoutes);
+      toggleRoutesBtn.textContent = showMapRoutes ? "Hide Routes" : "Show Routes";
+      drawMapLayer(currentMapFilter);
+    });
+  }
+}
+
+async function renderTripMap(locations, plan, trip) {
+  if (typeof L === "undefined") {
+    mapSection.hidden = true;
+    return;
+  }
+
+  const valid = await resolveMapLocations(plan || { locations }, trip);
+  if (!valid.length) {
+    mapSection.hidden = true;
+    return;
+  }
+
+  latestMapLocations = valid;
+  mapSection.hidden = false;
+
+  if (tripMapInstance) {
+    tripMapInstance.remove();
+    tripMapInstance = null;
+    tripMapLayerGroup = null;
+  }
+
+  tripMapInstance = L.map("trip-map");
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: "&copy; OpenStreetMap contributors",
+  }).addTo(tripMapInstance);
+
+  tripMapLayerGroup = L.layerGroup().addTo(tripMapInstance);
+  renderMapFilters(valid);
+  drawMapLayer("all");
 
   // Ensure tiles size properly right after unhiding the result panel.
   setTimeout(() => tripMapInstance && tripMapInstance.invalidateSize(), 150);
@@ -1583,11 +1777,17 @@ form.addEventListener("submit", async (event) => {
   showView("loading");
   startLoadingTimer();
 
+  if (activeAbortController) {
+    activeAbortController.abort();
+  }
+  activeAbortController = new AbortController();
+
   try {
     const res = await fetch("/plan/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal: activeAbortController.signal,
     });
 
     if (!res.ok || !res.body) {
@@ -1616,6 +1816,7 @@ form.addEventListener("submit", async (event) => {
           updateProgressUI(parsed.data.stage, parsed.data.message);
         } else if (parsed.event === "result") {
           latestMarkdown = parsed.data.markdown || "";
+          latestPlan = parsed.data.plan || null;
           latestTrip = payload;
           renderTripMeta(payload);
           planOutput.innerHTML = renderTripPlan(parsed.data.plan);
@@ -1632,15 +1833,26 @@ form.addEventListener("submit", async (event) => {
       throw new Error("Stream ended before the plan was returned. Check the terminal.");
     }
   } catch (err) {
+    if (err.name === "AbortError") {
+      showView(latestMarkdown ? "result" : "empty");
+      return;
+    }
     errorMessage.textContent =
       err instanceof TypeError
         ? "Can't reach the server. Check that it's still running."
         : err.message || "Couldn't create the plan. Check the terminal.";
     showView("error");
   } finally {
+    activeAbortController = null;
     stopLoadingTimer();
     submitBtn.disabled = false;
     submitBtn.textContent = "Plan my trip";
+  }
+});
+
+cancelBtn.addEventListener("click", () => {
+  if (activeAbortController) {
+    activeAbortController.abort();
   }
 });
 
@@ -1673,6 +1885,121 @@ downloadBtn.addEventListener("click", () => {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+});
+
+function addDaysToDateStr(dateStr, daysToAdd) {
+  const [y, m, d] = String(dateStr || "").split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const dt = new Date(y, m - 1, d + daysToAdd);
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, "0");
+  const dd = String(dt.getDate()).padStart(2, "0");
+  return `${yy}${mm}${dd}`;
+}
+
+function escapeIcsText(text) {
+  return String(text ?? "")
+    .replaceAll("\\", "\\\\")
+    .replaceAll(";", "\\;")
+    .replaceAll(",", "\\,")
+    .replace(/\r?\n/g, "\\n");
+}
+
+function buildGoogleCalendarUrl(day, trip) {
+  if (!trip?.start_date) return "";
+  const dayOffset = Math.max(0, (Number(day.day_number) || 1) - 1);
+  const dateCompact = addDaysToDateStr(trip.start_date, dayOffset);
+  const nextDateCompact = addDaysToDateStr(trip.start_date, dayOffset + 1);
+  if (!dateCompact || !nextDateCompact) return "";
+
+  const title = `Day ${day.day_number}: ${day.title} (${trip.city})`;
+  const details = [
+    `Morning: ${day.morning}`,
+    `Afternoon: ${day.afternoon}`,
+    `Evening: ${day.evening}`,
+    `Routes & Tips: ${day.routes_and_tips}`,
+    `Estimated Cost: ${day.estimated_cost}`,
+  ].join("\n\n");
+
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: title,
+    dates: `${dateCompact}/${nextDateCompact}`,
+    details,
+    location: trip.city || "",
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function generateTripIcs(plan, trip) {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//AI Trip Planner Agent//EN",
+    "CALSCALE:GREGORIAN",
+  ];
+  const slots = [
+    { key: "morning", label: "Morning", start: "090000", end: "120000" },
+    { key: "afternoon", label: "Afternoon", start: "130000", end: "170000" },
+    { key: "evening", label: "Evening", start: "180000", end: "210000" },
+  ];
+
+  (plan.days || []).forEach((day) => {
+    const dayOffset = Math.max(0, (Number(day.day_number) || 1) - 1);
+    const dateCompact = addDaysToDateStr(trip?.start_date, dayOffset);
+    if (!dateCompact) return;
+
+    slots.forEach((slot) => {
+      const desc = `${day[slot.key] || ""}\n\nRoutes & Tips: ${day.routes_and_tips || ""}`;
+      lines.push(
+        "BEGIN:VEVENT",
+        `UID:${slugify(trip?.city || "trip")}-d${day.day_number}-${slot.key}@trip-planner`,
+        `DTSTART:${dateCompact}T${slot.start}`,
+        `DTEND:${dateCompact}T${slot.end}`,
+        `SUMMARY:${escapeIcsText(`Day ${day.day_number} ${slot.label}: ${day.title}`)}`,
+        `DESCRIPTION:${escapeIcsText(desc)}`,
+        `LOCATION:${escapeIcsText(trip?.city || "")}`,
+        "END:VEVENT"
+      );
+    });
+  });
+
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n");
+}
+
+calendarBtn.addEventListener("click", () => {
+  if (!latestPlan || !latestTrip?.start_date) return;
+  const days = latestPlan.days || [];
+  const totalDays = Math.max(1, Number(latestTrip.days) || days.length || 1);
+  const startCompact = addDaysToDateStr(latestTrip.start_date, 0);
+  const endCompact = addDaysToDateStr(latestTrip.start_date, totalDays);
+  if (!startCompact || !endCompact) return;
+
+  const title = latestPlan.title || `Trip to ${latestTrip.city}`;
+  const details = days
+    .map(
+      (day) =>
+        `Day ${day.day_number}: ${day.title}\n` +
+        `• Morning: ${day.morning}\n` +
+        `• Afternoon: ${day.afternoon}\n` +
+        `• Evening: ${day.evening}\n` +
+        `• Est. Cost: ${day.estimated_cost}`
+    )
+    .join("\n\n");
+
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: title,
+    dates: `${startCompact}/${endCompact}`,
+    details,
+    location: latestTrip.city || "",
+  });
+  window.open(
+    `https://calendar.google.com/calendar/render?${params.toString()}`,
+    "_blank",
+    "noopener,noreferrer"
+  );
 });
 
 printBtn.addEventListener("click", () => {
@@ -1887,6 +2214,7 @@ document.getElementById("trip-form").addEventListener("formdata", ({ formData })
   function open(item) {
     if (submitBtn.disabled) return; // a new plan is being generated
     latestTrip = item.trip;
+    latestPlan = item.plan;
     latestMarkdown = item.markdown;
     emailBar.hidden = true;
     renderTripMeta(item.trip);
