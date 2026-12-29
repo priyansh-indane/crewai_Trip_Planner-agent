@@ -4,15 +4,6 @@ A full-stack **CrewAI** + **FastAPI** web app that turns a trip brief into a str
 
 ![AI Trip Planner Dashboard](assets/1.png)
 
-<details>
-<summary><strong>📸 View more screenshots (Overview, Itinerary, Budget &amp; Tips)</strong></summary>
-
-![Trip Overview & Stays](assets/2.png)
-![Day-by-Day Itinerary](assets/3.png)
-![Budget Summary & Tips](assets/4.png)
-
-</details>
-
 ## Features
 
 - **Multi-Agent Crew (`crew.py`)** — Three sequential CrewAI agents (**Researcher → Optimizer → Writer**) with optional **Serper / Tavily** live web search and typed **Pydantic** outputs (`TripPlan`, `MapLocation`).
