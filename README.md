@@ -2,9 +2,9 @@
 
 A full-stack **CrewAI** + **FastAPI** web app that turns a trip brief into a structured, day-by-day itinerary with live web search, real-time progress streaming, an interactive map, PDF-over-email delivery, and Google Calendar export.
 
-| ![Dashboard & Map](assets/1.png) | ![Trip Overview & Stays](assets/2.png) |
-| :---: | :---: |
-| ![Day-by-Day Itinerary](assets/3.png) | ![Budget Summary & Tips](assets/4.png) |
+![Dashboard & Interactive Map](assets/1.png)
+
+![Day-by-Day Itinerary](assets/3.png)
 
 ## Features
 
